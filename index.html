@@ -1,11 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-PT">
-<head> <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#000000">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f19">
 <meta name="color-scheme" content="dark">
 
 <title>LinkPicks — Ofertas e Recomendações</title>
@@ -13,6 +11,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<meta name="color-scheme" content="dark">
+<style>html,body{background:#000}</style>
 <style>
 *{
   box-sizing:border-box;
@@ -1622,6 +1622,9 @@ input,textarea,select{background:#0e1726!important;border-color:#26364c!importan
 #headerSearchBtn{touch-action:manipulation}
 </style>
 
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 </head>
 
 <body>
@@ -1767,6 +1770,11 @@ input,textarea,select{background:#0e1726!important;border-color:#26364c!importan
       </div>
 
       <div class="headerActions">
+
+        <button id="headerBellBtn" class="iconBtn lpBell" aria-label="Notificações" onclick="lpOpenNotifications()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+          <span id="lpBellBadge" class="lpBellBadge">0</span>
+        </button>
 
         <button id="headerSearchBtn" class="iconBtn" aria-label="Pesquisar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2960,8 +2968,14 @@ $("authSubmit").onclick =
         if(result.error)
           throw result.error;
 
+        if(result.data && result.data.session && result.data.session.user){
+          await setupUser(result.data.session.user);
+          authMessage("Conta criada. Bem-vindo ao LinkPicks!","success");
+          return;
+        }
+
         authMessage(
-          "Conta criada. Verifica o teu email para confirmar a conta.",
+          "Conta criada. Enviámos um email de confirmação. Confirma-o e depois entra com o teu email e palavra-passe.",
           "success"
         );
 
@@ -5855,7 +5869,7 @@ async function lpSyncFollows(){
     localStorage.setItem("linkpicks_followed_creators",JSON.stringify(followedCreatorIds));
   }catch(e){}
 }
-supabaseClient.auth.onAuthStateChange((ev,session)=>{if(session&&session.user)setTimeout(lpSyncFollows,1500);setTimeout(lpLoadVerified,1200);});
+supabaseClient.auth.onAuthStateChange((ev,session)=>{if(session&&session.user)setTimeout(lpSyncFollows,1500);setTimeout(lpLoadVerified,1200);setTimeout(lpStartNotif,1800);});
 function lpReportProfile(id){
   if(!currentUser){showToast("Inicia sessão para denunciar.");return;}
   $("modalTitle").textContent="Denunciar perfil";
@@ -6287,6 +6301,55 @@ function lpDateStr(d){try{return new Date(d).toLocaleDateString("pt-PT",{day:"nu
     showToast(r.error?"Não foi possível enviar o email.":"Enviámos um email para definires uma nova palavra-passe.");
   };
 })();
+
+/* ===== V28: notificações ===== */
+let lpNotifTimer=null;
+async function lpRefreshNotifCount(){
+  if(!currentUser)return;
+  try{
+    const r=await supabaseClient.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",currentUser.id).is("read_at",null);
+    const n=r.count||0,b=$("lpBellBadge");
+    if(b){b.textContent=n>99?"99+":String(n);b.style.display=n>0?"flex":"none";}
+  }catch(e){}
+}
+function lpStartNotif(){
+  clearInterval(lpNotifTimer);
+  lpRefreshNotifCount();
+  lpNotifTimer=setInterval(()=>{if(document.visibilityState==="visible")lpRefreshNotifCount();},30000);
+}
+function lpNotifText(n){
+  const nm='<b>'+escapeHtml(lpName(n.actor_id))+'</b>';
+  if(n.type==="follow")return nm+" começou a seguir-te";
+  if(n.type==="comment")return nm+" comentou na tua oferta";
+  if(n.type==="vote")return nm+" gostou da tua oferta";
+  if(n.type==="message")return nm+" enviou-te uma mensagem";
+  if(n.type==="new_offer")return nm+" publicou uma nova oferta";
+  return escapeHtml(n.body||"Tens uma nova notificação");
+}
+async function lpOpenNotifications(){
+  if(!currentUser){showToast("Inicia sessão para ver as notificações.");return;}
+  $("modalTitle").textContent="Notificações";
+  $("modalContent").innerHTML='<div class="lpMsgEmpty">A carregar…</div>';
+  $("genericModal").classList.add("show");
+  const me=currentUser.id;
+  const r=await supabaseClient.from("notifications").select("id,type,actor_id,product_id,body,read_at,created_at").eq("user_id",me).order("created_at",{ascending:false}).limit(60);
+  const list=r.data||[];
+  await lpFetchProfiles(list.map(x=>x.actor_id));
+  if(!list.length){$("modalContent").innerHTML='<div class="lpMsgEmpty">Ainda não tens notificações. Quando alguém te seguir, comentar ou gostar de uma oferta tua, aparece aqui.</div>';return;}
+  $("modalContent").innerHTML=list.map((n,i)=>'<button type="button" class="lpNt'+(n.read_at?"":" unread")+'" data-i="'+i+'">'+(n.actor_id?lpAvHtml(n.actor_id,40):'')+'<span class="lpNtTxt">'+lpNotifText(n)+'<small>'+lpAgo(n.created_at)+'</small></span>'+(n.read_at?"":'<span class="lpNtDot"></span>')+'</button>').join("");
+  $("modalContent").querySelectorAll(".lpNt").forEach(b=>b.onclick=async()=>{
+    const n=list[Number(b.dataset.i)];
+    if(n.type==="follow")return showCreatorProfile(n.actor_id,lpName(n.actor_id));
+    if(n.type==="message")return lpOpenChat(n.actor_id);
+    if(n.product_id){
+      let p=(allProducts||[]).find(x=>String(x.id)===String(n.product_id));
+      if(!p){const q=await supabaseClient.from("products").select("*").eq("id",n.product_id).maybeSingle();p=q.data;}
+      if(p)return showProductDetails(p);
+    }
+    if(n.actor_id)showCreatorProfile(n.actor_id,lpName(n.actor_id));
+  });
+  supabaseClient.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",me).is("read_at",null).then(()=>lpRefreshNotifCount()).catch(()=>{});
+}
 
 /* ===== IA no servidor (Edge Function analyze-link) ===== */
 const AI_KEY="lp_ai_autofill";
@@ -10333,6 +10396,18 @@ $("productUrl").addEventListener(
 .onboardingBtn.primary,.onboardingConfirm{background:#2f7bff!important;color:#fff!important}
 .onboardingBtn.primary:disabled{opacity:.4}
 .onboardingConfirm{position:sticky;bottom:0;box-shadow:0 -14px 18px #08121f}
+
+/* ===== V28 ===== */
+.lpBell{position:relative}
+.lpBellBadge{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;border-radius:10px;background:#ff3b30;color:#fff;font-size:11px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 5px;border:2px solid #0b0f19;box-sizing:border-box}
+.lpNt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.06);padding:13px 6px;color:#e8eefc}
+.lpNt.unread{background:rgba(47,123,255,.09)}
+.lpNt .lpAv,.lpNt .lpAvIni{margin:0}
+.lpNtTxt{flex:1;font-size:14px;line-height:1.35}
+.lpNtTxt small{display:block;color:#7f8da3;font-size:12px;margin-top:2px}
+.lpNtDot{width:9px;height:9px;border-radius:50%;background:#2f7bff;flex:none}
+/* imagem dos detalhes: quadrado preenchido a branco */
+#modalContent>img{width:100%!important;max-height:none!important;aspect-ratio:1/1;object-fit:contain!important;background:#fff!important;border-radius:16px!important;padding:14px;box-sizing:border-box}
 </style>
 
 
