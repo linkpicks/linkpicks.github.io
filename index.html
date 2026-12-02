@@ -1646,7 +1646,7 @@ input,textarea,select{background:#0e1726!important;border-color:#26364c!importan
     splash.classList.add("hide");
     window.setTimeout(function(){if(splash.parentNode)splash.parentNode.removeChild(splash);},550);
   }
-  window.setTimeout(finish,3100);
+  window.setTimeout(finish,1300);
 })();
 </script>
 <div id="firstEntryOnboarding" aria-hidden="true">
@@ -1674,7 +1674,7 @@ input,textarea,select{background:#0e1726!important;border-color:#26364c!importan
         <h4>6. Mensagens, comentários e seguidores</h4>
         <p>As mensagens só podem ser enviadas entre utilizadores que se seguem mutuamente. Ficam guardadas para permitir a conversa e podem ser acedidas se a lei o exigir. Não utilizes mensagens para assédio ou burlas.</p>
         <h4>7. LP Coins</h4>
-        <p>As LP Coins são uma moeda virtual interna, sem valor fora do LinkPicks. Algumas funcionalidades relacionadas estão em fase beta e podem mudar.</p>
+        <p>As LP Coins são uma moeda virtual interna, sem valor fora do LinkPicks. Algumas funcionalidades relacionadas podem mudar.</p>
         <h4>8. Dados pessoais (RGPD)</h4>
         <p><b>Que dados tratamos:</b> email, nome, foto de perfil, ofertas, comentários, votos, mensagens, seguidores, denúncias e preferências (como o idioma). <b>Para quê:</b> prestar o serviço, mostrar o teu perfil e ofertas, moderar e manter a segurança.</p>
         <p><b>O que é público:</b> o teu nome, a tua foto, as tuas ofertas e os teus comentários são visíveis a outros utilizadores. O teu email não é mostrado.</p>
@@ -1905,7 +1905,7 @@ input,textarea,select{background:#0e1726!important;border-color:#26364c!importan
 
           <button id="aiRetryBtn" type="button" class="aiRetry">Analisar de novo</button>
           <div id="analysisLog" class="analysisLog">
-            Cola o link e a IA preenche o resto. Grátis na fase de testes.
+            Cola o link e a IA preenche o resto.
           </div>
 
 
@@ -2176,7 +2176,7 @@ input,textarea,select{background:#0e1726!important;border-color:#26364c!importan
       <div class="lpCoinIcon">LP</div>
     </div>
 
-    <div class="lpShopIntro">LP Coins são uma moeda virtual interna do LinkPicks. O preço abaixo é o valor em euros do pacote. <strong>Beta:</strong> pagamentos reais e crédito automático de LP Coins ainda não estão ativos nesta versão. Nenhuma compra deve ser tratada como concluída sem confirmação do backend/webhook.</div>
+    <div class="lpShopIntro">LP Coins são uma moeda virtual interna do LinkPicks. O preço abaixo é o valor em euros do pacote. Os pagamentos reais ainda não estão disponíveis.</div>
 
     <div class="lpShopSectionTitle">Pacotes disponíveis</div>
     <div class="lpShopGrid">
@@ -2259,7 +2259,7 @@ input,textarea,select{background:#0e1726!important;border-color:#26364c!importan
             <div class="settingsRow"><div><strong>Ganhos pendentes</strong><small>Comissões que ainda aguardam confirmação.</small></div><button id="settingsPendingEarnings" type="button" class="settingsValue" style="font-size:15px">0,00 €</button></div>
             <div class="settingsRow"><div><strong>Levantamentos pendentes</strong><small>Pedidos que ainda aguardam processamento.</small></div><button id="settingsPendingWithdrawals">Ver</button></div>
             <div id="pendingWithdrawals" style="display:none;margin:0 0 12px"></div>
-            <div class="settingsRow"><div><strong>Levantamentos</strong><small>Beta: levantamentos reais estão desativados nesta versão. Nenhum saque é enviado.</small></div><button id="settingsWithdraw" disabled>Em breve</button></div>
+            <div class="settingsRow"><div><strong>Levantamentos</strong><small>Os levantamentos ainda não estão disponíveis.</small></div><button id="settingsWithdraw" disabled>Em breve</button></div>
             <div class="settingsRow">
             <div><strong>Loja LP</strong><small>Compra LP Coins, a moeda virtual do LinkPicks.</small></div>
             <button id="settingsOpenLPShop" type="button">Abrir</button>
@@ -2275,7 +2275,7 @@ input,textarea,select{background:#0e1726!important;border-color:#26364c!importan
             <svg class="settingsChevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"></path></svg>
           </button>
           <div class="settingsCardBody">
-            <div class="settingsDesc">Ao colar um link, a IA tenta preencher nome, preço, imagem e descrição.</div><div class="aiNotice">O preenchimento automático com IA está grátis para todos enquanto o LinkPicks está em versão de testes. Podes usá-lo ou desativá-lo nas Definições. Com o tempo, ficará disponível apenas na versão paga do LinkPicks.</div>
+            <div class="settingsDesc">Ao colar um link, a IA tenta preencher nome, preço, imagem e descrição.</div><div class="aiNotice">O preenchimento automático com IA está disponível gratuitamente. Podes usá-lo ou desativá-lo nas Definições. No futuro, poderá passar a fazer parte da versão paga do LinkPicks.</div>
             <div class="settingsRow"><div><strong>Preencher automaticamente</strong><small>Desativa se preferires escrever tudo à mão.</small></div><button id="settingsAiToggle" type="button">Ativada</button></div>
           </div>
         </div>
@@ -2946,6 +2946,8 @@ $("authSubmit").onclick =
           $("authName").focus();
           return;
         }
+        try{const tk=await supabaseClient.rpc("lp_name_taken",{p_name:name});if(tk&&tk.data===true){authMessage("Esse nome já está a ser usado. Escolhe outro.","error");$("authName").focus();return;}}catch(e){}
+
 
         const result =
           await supabaseClient.auth.signUp({
@@ -5869,7 +5871,7 @@ async function lpSyncFollows(){
     localStorage.setItem("linkpicks_followed_creators",JSON.stringify(followedCreatorIds));
   }catch(e){}
 }
-supabaseClient.auth.onAuthStateChange((ev,session)=>{if(session&&session.user)setTimeout(lpSyncFollows,1500);setTimeout(lpLoadVerified,1200);setTimeout(lpStartNotif,1800);});
+supabaseClient.auth.onAuthStateChange((ev,session)=>{if(session&&session.user)setTimeout(lpSyncFollows,1500);setTimeout(lpLoadVerified,1200);setTimeout(lpStartNotif,1800);setTimeout(lpEnsureProfile,2400);});
 function lpReportProfile(id){
   if(!currentUser){showToast("Inicia sessão para denunciar.");return;}
   $("modalTitle").textContent="Denunciar perfil";
@@ -6349,6 +6351,28 @@ async function lpOpenNotifications(){
     if(n.actor_id)showCreatorProfile(n.actor_id,lpName(n.actor_id));
   });
   supabaseClient.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",me).is("read_at",null).then(()=>lpRefreshNotifCount()).catch(()=>{});
+}
+
+/* ===== V29: nomes únicos e perfis automáticos ===== */
+function lpName(id,fb){
+  const p=lpAv[String(id)];
+  if(p&&p.name)return p.name;
+  if(fb&&!/^(criador\s+)?linkpicks$/i.test(String(fb).trim()))return fb;
+  return "Utilizador";
+}
+async function lpEnsureProfile(){
+  if(!currentUser)return;
+  try{
+    const r=await supabaseClient.from("profiles").select("id,name").eq("id",currentUser.id).maybeSingle();
+    if(r.data&&r.data.name)return;
+    const nm=cleanText((currentUser.user_metadata&&currentUser.user_metadata.name)||String(currentUser.email||"").split("@")[0]).slice(0,32);
+    if(nm.length<2)return;
+    for(let i=0;i<3;i++){
+      const cand=i?nm.slice(0,27)+"-"+Math.floor(100+Math.random()*900):nm;
+      const w=await supabaseClient.from("profiles").upsert({id:currentUser.id,name:cand},{onConflict:"id"});
+      if(!w.error){if(currentProfile)currentProfile.name=cand;break;}
+    }
+  }catch(e){}
 }
 
 /* ===== IA no servidor (Edge Function analyze-link) ===== */
@@ -8972,6 +8996,7 @@ async function saveLinkPicksDisplayName(event){
   if(!currentUser || !supabaseClient){showToast("A sessão expirou. Entra novamente.");return;}
   if(save){save.disabled=true;save.textContent="A guardar…";}
   try{
+    try{const tk=await supabaseClient.rpc("lp_name_taken",{p_name:clean,p_exclude:currentUser.id});if(tk&&tk.data===true){showToast("Esse nome já está a ser usado. Escolhe outro.");if(save){save.disabled=false;save.textContent="Guardar";}return;}}catch(e){}
     const authResult=await supabaseClient.auth.updateUser({data:{name:clean}});
     if(authResult.error) throw authResult.error;
     const profileResult=await supabaseClient.from("profiles").upsert({id:currentUser.id,name:clean},{onConflict:"id"});
